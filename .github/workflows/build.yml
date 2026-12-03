@@ -22,47 +22,66 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Extract ZIP & Fix Build Files
+      - name: Prepare Project and Inject Root Gradle
         run: |
           sudo apt-get update && sudo apt-get install -y unzip
           unzip -o YSFarhan_Android_Project.zip
           
-          TARGET_DIR="."
-          if [ -d "YSFarhanApp" ]; then
-            TARGET_DIR="YSFarhanApp"
-          fi
-          cd "$TARGET_DIR"
+          # सही प्रोजेक्ट डायरेक्टरी ढूंढना
+          PROJ_DIR=$(find . -maxdepth 2 -type f -name "settings.gradle.kts" -exec dirname {} \;)
+          echo "Found project at: $PROJ_DIR"
+          cd "$PROJ_DIR"
 
-          # 1. build.gradle.kts में गलत Kotlin प्लगइन ID को सही करना
-          if [ -f "build.gradle.kts" ]; then
-            sed -i "s/id('org.jetbrains.kotlin')/id('org.jetbrains.kotlin.android')/g" build.gradle.kts
-            sed -i 's/id("org.jetbrains.kotlin")/id("org.jetbrains.kotlin.android")/g' build.gradle.kts
-          fi
+          # 1. रूट settings.gradle.kts को साफ़ रिपॉजिटरी के साथ ओवरराइट करना
+          cat << 'EOF' > settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+                  maven { url = uri("https://chaquo.com/maven") }
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+              repositories {
+                  google()
+                  mavenCentral()
+                  maven { url = uri("https://chaquo.com/maven") }
+                  maven { url = uri("https://jitpack.io") }
+              }
+          }
+          rootProject.name = "YSFarhan"
+          include(":app")
+          EOF
 
-          # 2. settings.gradle.kts में mavenCentral() जोड़ना
-          if [ -f "settings.gradle.kts" ]; then
-            sed -i '/repositories {/a \        mavenCentral()' settings.gradle.kts
-          fi
+          # 2. रूट build.gradle.kts को मानक प्लगइन्स के साथ ओवरराइट करना
+          cat << 'EOF' > build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.2.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.22" apply false
+              id("com.chaquo.python") version "15.0.1" apply false
+          }
+          EOF
 
-          # 3. Gradle 8.4 Wrapper सेट करना
+          # 3. Gradle 8.2 Wrapper तैयार करना
           mkdir -p gradle/wrapper
           cat << 'EOF' > gradle/wrapper/gradle-wrapper.properties
           distributionBase=GRADLE_USER_HOME
           distributionPath=wrapper/dists
-          distributionUrl=https\://services.gradle.org/distributions/gradle-8.4-bin.zip
+          distributionUrl=https\://services.gradle.org/distributions/gradle-8.2-bin.zip
           zipStoreBase=GRADLE_USER_HOME
           zipStorePath=wrapper/dists
           EOF
 
-          curl -sSLo gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.4.0/gradle/wrapper/gradle-wrapper.jar
-          curl -sSLo gradlew https://raw.githubusercontent.com/gradle/gradle/v8.4.0/gradlew
+          curl -sSLo gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.2.0/gradle/wrapper/gradle-wrapper.jar
+          curl -sSLo gradlew https://raw.githubusercontent.com/gradle/gradle/v8.2.0/gradlew
           chmod +x gradlew
 
-      - name: Build APK with Chaquopy
+      - name: Build APK with Gradle
         run: |
-          if [ -d "YSFarhanApp" ]; then
-            cd YSFarhanApp
-          fi
+          PROJ_DIR=$(find . -maxdepth 2 -type f -name "settings.gradle.kts" -exec dirname {} \;)
+          cd "$PROJ_DIR"
           ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload Debug APK
