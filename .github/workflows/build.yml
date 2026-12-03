@@ -17,32 +17,39 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Extract Project ZIP & Set Gradle 8.2
+      - name: Set up Android NDK (Chaquopy Requirement)
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r25c
+          link-to-sdk: true
+
+      - name: Extract Project ZIP & Configure Gradle
         run: |
           sudo apt-get update && sudo apt-get install -y unzip
           unzip -o YSFarhan_Android_Project.zip
           
-          # प्रोजेक्ट डायरेक्टरी में जाएं
           if [ -d "YSFarhanApp" ]; then
             cd YSFarhanApp
           fi
-          
-          # सही आधुनिक Gradle 8.2 Wrapper सेटअप करें
+
+          # Wrapper properties फ़ाइल तैयार करना
           mkdir -p gradle/wrapper
           cat << 'EOF' > gradle/wrapper/gradle-wrapper.properties
           distributionBase=GRADLE_USER_HOME
           distributionPath=wrapper/dists
-          distributionUrl=https\://services.gradle.org/distributions/gradle-8.2-bin.zip
+          distributionUrl=https\://services.gradle.org/distributions/gradle-8.4-bin.zip
           zipStoreBase=GRADLE_USER_HOME
           zipStorePath=wrapper/dists
           EOF
-          
-          # Gradle Wrapper jar और स्क्रिप्ट डाउनलोड करें
-          curl -sSLo gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.2.0/gradle/wrapper/gradle-wrapper.jar
-          curl -sSLo gradlew https://raw.githubusercontent.com/gradle/gradle/v8.2.0/gradlew
+
+          # Gradle Wrapper binaries डाउनलोड करना
+          curl -sSLo gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.4.0/gradle/wrapper/gradle-wrapper.jar
+          curl -sSLo gradlew https://raw.githubusercontent.com/gradle/gradle/v8.4.0/gradlew
           chmod +x gradlew
 
       - name: Build APK with Chaquopy
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
         run: |
           if [ -d "YSFarhanApp" ]; then
             cd YSFarhanApp
