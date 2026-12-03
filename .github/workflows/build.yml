@@ -1,0 +1,42 @@
+name: Build YSFarhan APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Extract Project ZIP
+        run: |
+          sudo apt-get update && sudo apt-get install -y unzip gradle
+          unzip -o YSFarhan_Android_Project.zip
+          if [ -d "YSFarhanApp" ]; then
+            cd YSFarhanApp
+          fi
+          gradle wrapper
+          chmod +x gradlew
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Build APK with Chaquopy
+        run: |
+          if [ -d "YSFarhanApp" ]; then
+            cd YSFarhanApp
+          fi
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: YSFarhan-1080p-APK
+          path: "**/build/outputs/apk/debug/*.apk"
+          
